@@ -64,9 +64,13 @@ page_login.add_enter_success_hooks(handle_login_page)
 
 # 庭院主页(此处通过提高阈值来处理部分探索章节会识别成原始庭院的问题, 后续有其他更好方法需改善)
 # 庭院皮肤会随活动更换，天空纹理失效时回退到底栏图标组合识别，避免换皮后整页识别不到。
+# 町中底栏与庭院共用同一组图标，必须显式排除町中：否则从町中回庭院时
+# page_main 与 page_town 同帧命中，page_main 先注册而胜出，导航器误以为已在庭院，
+# 任务随后原地空转 60s 抛 GameStuckError（实例 2026-11-28/29 WantedQuests、Hunt）。
 page_main = Page(
     all_of(
         not_(GameUiAssets.I_CHECK_MAIN_SET),
+        not_(GameUiAssets.I_CHECK_TOWN),
         any_of(
             GameUiAssets.I_CHECK_MAIN,
             all_of(
