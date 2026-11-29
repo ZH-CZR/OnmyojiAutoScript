@@ -40,6 +40,10 @@ class ScriptTask(WQExplore, SecretScriptTask, WantedQuestsAssets):
     unwanted_boss_name_list: list = []
     # 已经执行过的悬赏封印(仅记录执行过的, 不一定成功运行)
     wq_executed_set: set[WQInfo] = set()
+    # 悬赏封印面板等待上限（秒）。pre_work 的 while 1 在四个判据全不命中时
+    # （例如页面被误判、面板没弹出来）原本会一直空转，直到设备卡死守卫在
+    # 约 60s 后抛 GameStuckError 并重启游戏；这里改为到点主动放弃并让任务正常收尾。
+    PRE_WORK_TIMEOUT = 45
 
     def run(self):
         con = self.config.model.wanted_quests
@@ -205,6 +209,7 @@ class ScriptTask(WQExplore, SecretScriptTask, WantedQuestsAssets):
         """
         self.goto_page(page_main)
         done_timer = Timer(5)
+        entry_timer = Timer(self.PRE_WORK_TIMEOUT).start()
         while 1:
             self.screenshot()
             if self.appear(self.I_TRACE_DISABLE):
@@ -223,6 +228,10 @@ class ScriptTask(WQExplore, SecretScriptTask, WantedQuestsAssets):
                     done_timer.start()
             if done_timer.started() and done_timer.reached():
                 self.ui_click_until_disappear(self.I_UI_BACK_RED)
+                return False
+            if entry_timer.reached():
+                logger.warning(f'Wanted quest panel not found in {self.PRE_WORK_TIMEOUT}s, '
+                               'quit pre-work to avoid stuck')
                 return False
         # 已追踪所有任务
         logger.info('All wanted quests are traced')
@@ -243,6 +252,7 @@ class ScriptTask(WQExplore, SecretScriptTask, WantedQuestsAssets):
             self.goto_page(page_main)
         # 打开悬赏封印 界面
         done_timer = Timer(5)
+        entry_timer = Timer(self.PRE_WORK_TIMEOUT).start()
         while 1:
             self.screenshot()
             if self.appear(self.I_TRACE_ENABLE) or self.appear(self.I_TRACE_DISABLE):
@@ -259,6 +269,10 @@ class ScriptTask(WQExplore, SecretScriptTask, WantedQuestsAssets):
                     done_timer.start()
             if done_timer.started() and done_timer.reached():
                 self.ui_click_until_disappear(self.I_UI_BACK_RED)
+                return False
+            if entry_timer.reached():
+                logger.warning(f'Wanted quest panel not found in {self.PRE_WORK_TIMEOUT}s, '
+                               'quit pre-work to avoid stuck')
                 return False
 
         if not (self.appear(self.I_WQ_INVITE_1) or self.appear(self.I_WQ_INVITE_2) or self.appear(self.I_WQ_INVITE_3)):
